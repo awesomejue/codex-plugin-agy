@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "jay-codex-bridge",
+  "displayName": "Jay's Local Codex Bridge",
+  "version": "0.1.0",
+  "description": "Explicit, foreground, read-only Codex review and task delegation from Antigravity.",
+  "suggestedPrompts": ["/codex-local-review", "/codex-task Explain the current change and suggest tests"]
+}
