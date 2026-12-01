@@ -4,6 +4,8 @@
   "displayName": "Codex Plugin for Antigravity",
   "version": "0.2.0",
   "logo": "assets/logo.svg",
+  "homepage": "https://github.com/awesomejue/codex-plugin-agy",
+  "repository": "https://github.com/awesomejue/codex-plugin-agy",
   "description": "Role-based Codex delegation from Antigravity: latest Astra for filtered audits, latest Sol for coding, and latest Terra for computer use.",
   "suggestedPrompts": [
     "/codex-audit",

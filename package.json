@@ -3,6 +3,14 @@
   "version": "0.2.0",
   "description": "Role-based Codex CLI delegation plugin for Antigravity (audit / dev / ops).",
   "license": "MIT",
+  "homepage": "https://github.com/awesomejue/codex-plugin-agy#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/awesomejue/codex-plugin-agy.git"
+  },
+  "bugs": {
+    "url": "https://github.com/awesomejue/codex-plugin-agy/issues"
+  },
   "type": "module",
   "bin": {
     "codex-plugin-agy": "./bin/cli.mjs"

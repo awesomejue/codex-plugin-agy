@@ -41,7 +41,7 @@ npx codex-plugin-agy uninstall
 ### Install from Source
 
 ```sh
-git clone <your-repo-url> codex-plugin-agy
+git clone https://github.com/awesomejue/codex-plugin-agy.git
 agy plugin validate --strict ./codex-plugin-agy
 agy plugin install ./codex-plugin-agy
 ```
