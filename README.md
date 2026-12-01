@@ -4,13 +4,13 @@ Antigravity (AGY) 编排、本地 Codex CLI 分角色执行的插件。支持 AG
 
 ## 三个角色
 
-| 入口 | 默认模型 | 职责 | 沙箱 / 配置 | 会话模式 |
+| 入口 | 模型家族（自动选最新） | 职责 | 沙箱 / 配置 | 会话模式 |
 | :--- | :--- | :--- | :--- | :--- |
-| `/codex-audit` | `gpt-6.2-astra` | 只读代码/设计审计，内置反过度设计与反过度脱敏双层过滤 | `read-only` + `--ignore-user-config` + `--output-schema` | 一次性（`ephemeral`） |
-| `/codex-dev` | `gpt-6.2-sol` | 主力日常编码、修 bug、补测试 | 直接写工作区（`workspace-write`，可选 `--worktree`） | 可续跑（`--resume`） |
-| `/codex-ops` | `gpt-6.1-terra` | 桌面 App / 浏览器自动化与 Computer Use | 继承 `~/.codex/config.toml`（完整 CUA/MCP）+ 不限 Git 目录 | 可续跑（`--resume`） |
+| `/codex-audit` | `astra`（自动读取本机最新） | 只读代码/设计审计，内置反过度设计与反过度脱敏双层过滤 | `read-only` + `--ignore-user-config` + `--output-schema` | 一次性（`ephemeral`） |
+| `/codex-dev` | `sol`（自动读取本机最新） | 主力日常编码、修 bug、补测试 | 直接写工作区（`workspace-write`，可选 `--worktree`） | 可续跑（`--resume`） |
+| `/codex-ops` | `terra`（自动读取本机最新） | 桌面 App / 浏览器自动化与 Computer Use | 继承 `~/.codex/config.toml`（完整 CUA/MCP）+ 不限 Git 目录 | 可续跑（`--resume`） |
 
-模型与超时配置见 [config/profiles.json](./config/profiles.json)，也可通过环境变量 `CODEX_AUDIT_MODEL`、`CODEX_DEV_MODEL`、`CODEX_OPS_MODEL`、`CODEX_TIMEOUT_MS` 或 `--model` / `--effort` 参数覆盖。
+模型家族与兜底配置见 [config/profiles.json](./config/profiles.json)：默认从 `${CODEX_HOME:-~/.codex}/models_cache.json` 自动解析各家族最新版本，也可通过环境变量 `CODEX_AUDIT_MODEL`、`CODEX_DEV_MODEL`、`CODEX_OPS_MODEL`、`CODEX_TIMEOUT_MS` 或 `--model` / `--effort` 参数手动固定。
 
 ## 安装与使用
 

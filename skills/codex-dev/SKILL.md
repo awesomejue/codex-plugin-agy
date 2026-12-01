@@ -2,14 +2,14 @@
 name: codex-dev
 description: >-
   Delegate day-to-day coding, bug fixing, test writing, and surgical edits in
-  the current workspace to Codex (gpt-6.2-sol) with direct workspace-write
+  the current workspace to Codex (latest Sol model) with direct workspace-write
   access and resumable sessions. Use for routine implementation tasks or when
   the user invokes /codex-dev.
 ---
 
-# Codex Dev (`gpt-6.2-sol`)
+# Codex Dev (Latest Sol)
 
-Use this skill to delegate routine coding, bug fixes, and tests to `gpt-6.2-sol`. It writes directly in the workspace (`workspace-write`) and saves its session ID so follow-up fixes can resume with `--resume`.
+Use this skill to delegate routine coding, bug fixes, and tests to the latest locally available Sol model. It writes directly in the workspace (`workspace-write`) and saves its session ID so follow-up fixes can resume with `--resume`.
 
 ## How to Run
 

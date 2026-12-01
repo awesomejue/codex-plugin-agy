@@ -1,6 +1,7 @@
 {
   "audit": {
-    "model": "gpt-6.2-astra",
+    "modelFamily": "astra",
+    "fallbackModel": "gpt-6.2-astra",
     "reasoningEffort": "high",
     "sandbox": "read-only",
     "approvalPolicy": "never",
@@ -10,7 +11,8 @@
     "timeoutMs": 240000
   },
   "dev": {
-    "model": "gpt-6.2-sol",
+    "modelFamily": "sol",
+    "fallbackModel": "gpt-6.2-sol",
     "reasoningEffort": "high",
     "sandbox": "workspace-write",
     "approvalPolicy": "never",
@@ -20,7 +22,8 @@
     "timeoutMs": 600000
   },
   "ops": {
-    "model": "gpt-6.1-terra",
+    "modelFamily": "terra",
+    "fallbackModel": "gpt-6.1-terra",
     "reasoningEffort": "medium",
     "sandbox": "danger-full-access",
     "approvalPolicy": "never",

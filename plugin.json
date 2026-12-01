@@ -3,7 +3,7 @@
   "name": "codex-plugin-agy",
   "displayName": "Codex Plugin for Antigravity",
   "version": "0.2.0",
-  "description": "Role-based Codex delegation from Antigravity: gpt-6.2-astra for filtered audits, gpt-6.2-sol for coding, and gpt-6.1-terra for computer use.",
+  "description": "Role-based Codex delegation from Antigravity: latest Astra for filtered audits, latest Sol for coding, and latest Terra for computer use.",
   "suggestedPrompts": [
     "/codex-audit",
     "/codex-dev Implement the requested change and run tests",

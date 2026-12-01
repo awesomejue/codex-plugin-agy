@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -64,6 +64,75 @@ function git(cwd, args) {
   }
   if (result.status !== 0) return null;
   return result.stdout.trimEnd();
+}
+
+function modelsCacheFiles(explicitCacheFile = null) {
+  if (explicitCacheFile) return [explicitCacheFile];
+  if (process.env.CODEX_MODELS_CACHE_FILE) return [process.env.CODEX_MODELS_CACHE_FILE];
+  const codexHome = process.env.CODEX_HOME || join(homedir(), '.codex');
+  try {
+    return readdirSync(codexHome)
+      .filter((name) => /^models_cache(?:\.[^.]+)?\.json$/i.test(name))
+      .map((name) => join(codexHome, name));
+  } catch {
+    return [join(codexHome, 'models_cache.json')];
+  }
+}
+
+function parseSlugVersion(slug) {
+  const match = String(slug).match(/(\d+(?:\.\d+)*)/);
+  if (!match) return [];
+  return match[1].split('.').map((n) => Number(n));
+}
+
+function compareVersionsDesc(a, b) {
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i += 1) {
+    const diff = (b[i] ?? 0) - (a[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+export function resolveModelForFamily(family, explicitCacheFile = null) {
+  if (!family) return null;
+  const models = [];
+  for (const cacheFile of modelsCacheFiles(explicitCacheFile)) {
+    try {
+      const parsed = JSON.parse(readFileSync(cacheFile, 'utf8'));
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.models) ? parsed.models : []);
+      models.push(...list);
+    } catch {
+      // Ignore missing or unreadable cache files.
+    }
+  }
+  const suffix = `-${family.toLowerCase()}`;
+  const candidates = models.filter((entry) => {
+    if (!entry || typeof entry.slug !== 'string') return false;
+    if (entry.supported_in_api === false) return false;
+    if (entry.visibility === 'hide') return false;
+    const slugLower = entry.slug.toLowerCase();
+    return slugLower === family.toLowerCase() || slugLower.endsWith(suffix);
+  });
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    const verDiff = compareVersionsDesc(parseSlugVersion(a.slug), parseSlugVersion(b.slug));
+    if (verDiff !== 0) return verDiff;
+    const prioA = typeof a.priority === 'number' ? a.priority : Number.POSITIVE_INFINITY;
+    const prioB = typeof b.priority === 'number' ? b.priority : Number.POSITIVE_INFINITY;
+    return prioA - prioB;
+  });
+  return candidates[0].slug;
+}
+
+export function resolveModel(profile, explicitModel = null, explicitCacheFile = null) {
+  if (explicitModel) return explicitModel;
+  if (profile?.model) return profile.model;
+  if (profile?.modelFamily) {
+    const discovered = resolveModelForFamily(profile.modelFamily, explicitCacheFile);
+    if (discovered) return discovered;
+  }
+  return profile?.fallbackModel ?? null;
 }
 
 export function loadProfiles() {
@@ -264,7 +333,7 @@ function buildCodexArgs({ role, profile, opts, sessionId, skipGitCheck }) {
   const isResume = Boolean(sessionId);
   if (isResume) args.push('resume');
 
-  const model = opts.model || profile.model;
+  const model = resolveModel(profile, opts.model);
   if (model) args.push('--model', model);
 
   const effort = opts.effort || profile.reasoningEffort;

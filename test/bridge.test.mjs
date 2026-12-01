@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveExecutable } from '../scripts/bridge.mjs';
+import { resolveExecutable, resolveModel, resolveModelForFamily } from '../scripts/bridge.mjs';
 
 const gitBin = resolveExecutable('git');
 const entry = {
@@ -77,6 +77,7 @@ for (const event of [
       PATH: bin + delimiter + process.env.PATH,
       FIXTURE_CALL: call,
       CODEX_AGY_STATE_FILE: state,
+      CODEX_MODELS_CACHE_FILE: join(dir, 'nonexistent-models-cache.json'),
       ...extra,
     },
   });
@@ -340,4 +341,57 @@ test('resolveExecutable resolves relative and empty PATH entries against cwd and
   chmodSync(cwdTool, 0o755);
   const resolvedEmpty = resolveExecutable('cwdtool', dir, `${delimiter}${badDir}`);
   assert.equal(resolvedEmpty, cwdTool);
+});
+
+test('resolveModelForFamily picks highest visible version and respects fallback/overrides', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'codex-model-cache-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cache = join(dir, 'models_cache.json');
+  writeFileSync(cache, JSON.stringify({
+    models: [
+      { slug: 'gpt-6-astra', visibility: 'list', priority: 6, supported_in_api: true },
+      { slug: 'gpt-7.1-astra', visibility: 'hide', priority: 1, supported_in_api: true },
+      { slug: 'gpt-6.5-astra', visibility: 'list', priority: 3, supported_in_api: true },
+      { slug: 'gpt-6.2-astra', visibility: 'list', priority: 2, supported_in_api: true },
+      { slug: 'gpt-6.3-terra', visibility: 'list', priority: 2, supported_in_api: true },
+    ],
+  }));
+
+  assert.equal(resolveModelForFamily('astra', cache), 'gpt-6.5-astra');
+  assert.equal(resolveModelForFamily('terra', cache), 'gpt-6.3-terra');
+  assert.equal(resolveModelForFamily('sol', cache), null);
+
+  assert.equal(
+    resolveModel({ modelFamily: 'astra', fallbackModel: 'gpt-6.2-astra' }, null, cache),
+    'gpt-6.5-astra',
+  );
+  assert.equal(
+    resolveModel({ modelFamily: 'sol', fallbackModel: 'gpt-6.2-sol' }, null, cache),
+    'gpt-6.2-sol',
+  );
+  assert.equal(
+    resolveModel({ modelFamily: 'astra', fallbackModel: 'gpt-6.2-astra' }, 'gpt-custom-astra', cache),
+    'gpt-custom-astra',
+  );
+  assert.equal(
+    resolveModel({ modelFamily: 'astra', fallbackModel: 'gpt-6.2-astra' }, null, join(dir, 'missing.json')),
+    'gpt-6.2-astra',
+  );
+});
+
+test('audit dynamically resolves latest astra from CODEX_MODELS_CACHE_FILE', (t) => {
+  const f = fixture(t);
+  const cache = join(f.dir, 'models_cache.json');
+  writeFileSync(cache, JSON.stringify({
+    models: [
+      { slug: 'gpt-6.2-astra', visibility: 'list', priority: 2, supported_in_api: true },
+      { slug: 'gpt-7-astra', visibility: 'list', priority: 1, supported_in_api: true },
+    ],
+  }));
+  const r = f.run('audit', ['--uncommitted'], '', {
+    CODEX_MODELS_CACHE_FILE: cache,
+    FIXTURE_ANSWER: JSON.stringify({ summary: 'Clean.', findings: [] }),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(f.read().args.includes('gpt-7-astra'));
 });

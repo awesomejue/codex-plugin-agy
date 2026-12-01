@@ -2,14 +2,14 @@
 name: codex-ops
 description: >-
   Delegate desktop GUI, native macOS app, browser automation, and computer-use
-  operations to Codex (gpt-6.1-terra) with the user's full local Codex
+  operations to Codex (latest Terra model) with the user's full local Codex
   computer-use/browser MCP configuration and resumable sessions. Use for UI
   verification, desktop/browser workflows, or when the user invokes /codex-ops.
 ---
 
-# Codex Ops (`gpt-6.1-terra`)
+# Codex Ops (Latest Terra)
 
-Use this skill to delegate computer-use, native app, and browser automation tasks to `gpt-6.1-terra`. Unlike `codex-audit` and `codex-dev`, this role loads the user's full `~/.codex/config.toml` (including `computer-use`, `unified-computer-use`, `browser`, `node_repl`, `cua-driver`, and `chrome-devtools`) and does not require a Git repository.
+Use this skill to delegate computer-use, native app, and browser automation tasks to the latest locally available Terra model. Unlike `codex-audit` and `codex-dev`, this role loads the user's full `~/.codex/config.toml` (including `computer-use`, `unified-computer-use`, `browser`, `node_repl`, `cua-driver`, and `chrome-devtools`) and does not require a Git repository.
 
 ## How to Run
 

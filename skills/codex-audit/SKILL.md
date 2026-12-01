@@ -1,15 +1,15 @@
 ---
 name: codex-audit
 description: >-
-  Delegate code or design auditing to Codex (gpt-6.2-astra) in read-only mode
+  Delegate code or design auditing to Codex (latest Astra model) in read-only mode
   with structured output and automatic filtering of over-engineering and
   over-sanitization noise. Use when auditing git diffs, PRs, tricky logic,
   concurrency, or security boundaries, or when the user invokes /codex-audit.
 ---
 
-# Codex Audit (`gpt-6.2-astra`)
+# Codex Audit (Latest Astra)
 
-Use this skill to run a focused, read-only audit with `gpt-6.2-astra` while filtering out Astra's tendency to over-engineer or over-sanitize.
+Use this skill to run a focused, read-only audit with the latest locally available Astra model while filtering out Astra's tendency to over-engineer or over-sanitize.
 
 ## How to Run
 
