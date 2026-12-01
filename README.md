@@ -25,7 +25,20 @@ This plugin never logs in, exports, or copies credentials; it reuses your local 
 
 ## Installation
 
-Clone the repository, validate, and install:
+### Quick Install via `npx` (Recommended)
+
+```sh
+npx codex-plugin-agy
+```
+
+This validates and installs (or upgrades) the plugin into Antigravity automatically. You can also run:
+
+```sh
+npx codex-plugin-agy install --reinstall
+npx codex-plugin-agy uninstall
+```
+
+### Install from Source
 
 ```sh
 git clone <your-repo-url> codex-plugin-agy
@@ -74,6 +87,7 @@ Role defaults live in [config/profiles.json](./config/profiles.json). Models are
 ```text
 codex-plugin-agy/
 ├── assets/logo.svg                 # Plugin icon
+├── bin/cli.mjs                     # npx CLI entrypoint (install / uninstall / direct role run)
 ├── config/
 │   ├── audit.schema.json           # Structured JSON schema for Astra audits
 │   └── profiles.json               # Role model families, sandboxes, and timeouts

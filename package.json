@@ -3,10 +3,36 @@
   "version": "0.2.0",
   "description": "Role-based Codex CLI delegation plugin for Antigravity (audit / dev / ops).",
   "license": "MIT",
-  "private": true,
   "type": "module",
+  "bin": {
+    "codex-plugin-agy": "./bin/cli.mjs"
+  },
+  "files": [
+    "assets/",
+    "bin/",
+    "config/",
+    "rules/",
+    "scripts/",
+    "skills/",
+    "plugin.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "antigravity",
+    "agy",
+    "codex",
+    "plugin",
+    "agent",
+    "code-review",
+    "computer-use"
+  ],
   "engines": {
     "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
   },
   "scripts": {
     "test": "node --test"

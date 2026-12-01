@@ -417,3 +417,46 @@ test('dev enables workspace-write network access by default, and supports --no-n
   assert.ok(fullArgs.includes('danger-full-access'));
   assert.ok(!fullArgs.includes('sandbox_workspace_write.network_access=true'));
 });
+
+test('bin/cli.mjs supports --help, install/uninstall via agy, and direct role dispatch', (t) => {
+  const f = fixture(t);
+  const cliPath = fileURLToPath(new URL('../bin/cli.mjs', import.meta.url));
+  const agyLog = join(f.dir, 'agy.log');
+  const agyStub = join(f.dir, 'bin', 'agy');
+  writeFileSync(agyStub, `#!/usr/bin/env node
+const fs = require('node:fs');
+fs.appendFileSync(process.env.FIXTURE_AGY_LOG, JSON.stringify(process.argv.slice(2)) + '\\n');
+`);
+  chmodSync(agyStub, 0o755);
+
+  const runCli = (args, extra = {}) => spawnSync(process.execPath, [cliPath, ...args], {
+    cwd: f.repo,
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: {
+      ...process.env,
+      PATH: join(f.dir, 'bin') + delimiter + process.env.PATH,
+      FIXTURE_CALL: f.call,
+      FIXTURE_AGY_LOG: agyLog,
+      CODEX_AGY_STATE_FILE: f.state,
+      CODEX_MODELS_CACHE_FILE: join(f.dir, 'nonexistent-models-cache.json'),
+      ...extra,
+    },
+  });
+
+  const help = runCli(['--help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /Usage: codex-plugin-agy/);
+
+  const install = runCli(['install']);
+  assert.equal(install.status, 0, install.stderr);
+  const calls = readFileSync(agyLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(calls[0][0], 'plugin');
+  assert.equal(calls[0][1], 'validate');
+  assert.equal(calls[1][0], 'plugin');
+  assert.equal(calls[1][1], 'install');
+
+  const direct = runCli(['dev', '--msg', 'Run via npx cli']);
+  assert.equal(direct.status, 0, direct.stderr);
+  assert.equal(f.read().prompt, 'Run via npx cli');
+});
