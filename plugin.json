@@ -2,7 +2,11 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "codex-plugin-agy",
   "displayName": "Codex Plugin for Antigravity",
-  "version": "0.1.1",
-  "description": "Explicit, foreground, read-only Codex review and task delegation from Antigravity.",
-  "suggestedPrompts": ["/codex-review", "/codex-task Explain the current change and suggest tests"]
+  "version": "0.2.0",
+  "description": "Role-based Codex delegation from Antigravity: gpt-6.2-astra for filtered audits, gpt-6.2-sol for coding, and gpt-6.1-terra for computer use.",
+  "suggestedPrompts": [
+    "/codex-audit",
+    "/codex-dev Implement the requested change and run tests",
+    "/codex-ops Verify the app UI in the browser"
+  ]
 }

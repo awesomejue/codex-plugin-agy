@@ -1,109 +1,343 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveExecutable } from '../scripts/bridge.mjs';
 
+const gitBin = resolveExecutable('git');
 const entry = {
-  review: fileURLToPath(new URL('../skills/codex-review/scripts/review.mjs', import.meta.url)),
-  task: fileURLToPath(new URL('../skills/codex-task/scripts/task.mjs', import.meta.url)),
+  audit: fileURLToPath(new URL('../skills/codex-audit/scripts/audit.mjs', import.meta.url)),
+  dev: fileURLToPath(new URL('../skills/codex-dev/scripts/dev.mjs', import.meta.url)),
+  ops: fileURLToPath(new URL('../skills/codex-ops/scripts/ops.mjs', import.meta.url)),
 };
 
 function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'jay-codex-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'codex-plugin-agy-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = join(dir, 'repo');
   const bin = join(dir, 'bin');
   const call = join(dir, 'call.json');
+  const state = join(dir, 'sessions.json');
   mkdirSync(repo);
   mkdirSync(bin);
+
   const git = (...args) => {
-    const result = spawnSync('git', args, { cwd: repo, encoding: 'utf8' });
-    assert.equal(result.status, 0, result.stderr);
+    const result = spawnSync(gitBin, args, { cwd: repo, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.error?.message || result.stderr);
     return result.stdout.trim();
   };
+  const commit = (message) => git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '--allow-empty', '-m', message);
   git('init', '-q', '-b', 'main');
-  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'fixture');
+  commit('fixture');
+
   const binary = join(bin, 'codex');
   writeFileSync(binary, `#!/usr/bin/env node
 const fs = require('node:fs');
-if (process.env.FIXTURE_SANDBOX) {
+if (process.env.FIXTURE_SANDBOX === 'oserror') {
+  console.error('PRIVATE_DETAIL\\nError: Operation not permitted (os error 1)');
+  process.exit(1);
+}
+if (process.env.FIXTURE_SANDBOX === 'appserver') {
   console.error('PRIVATE_DETAIL: failed to initialize in-process app-server client: Operation not permitted');
   process.exit(1);
 }
-fs.writeFileSync(process.env.FIXTURE_CALL, JSON.stringify({args: process.argv.slice(2), cwd: process.cwd(), prompt: fs.readFileSync(0,'utf8')}));
+const prompt = fs.readFileSync(0, 'utf8');
+fs.writeFileSync(process.env.FIXTURE_CALL, JSON.stringify({
+  args: process.argv.slice(2),
+  cwd: process.cwd(),
+  prompt,
+}));
+if (process.env.FIXTURE_LATE_OSERROR) {
+  console.log(JSON.stringify({ type: 'thread.started', thread_id: 'thr_late' }));
+  console.log(JSON.stringify({ type: 'turn.started' }));
+  console.error('Error: Operation not permitted (os error 1)');
+  process.exit(1);
+}
+const answer = process.env.FIXTURE_ANSWER || 'Final answer';
+const threadId = process.env.FIXTURE_THREAD_ID || 'thr_12345';
 for (const event of [
-  { type:'item.completed', item: {type:'command_execution', aggregated_output:'PRIVATE_COMMAND_OUTPUT'} },
-  { type:'item.completed', item: {type:'agent_message',text:'Intermediate text'} },
-  { type:'item.completed', item: {type:'agent_message',text:'Final answer'} },
-  ...(process.env.FIXTURE_FAIL ? [{type:'turn.failed'}] : [{type:'turn.completed'}]),
+  { type: 'thread.started', thread_id: threadId },
+  { type: 'turn.started' },
+  { type: 'item.completed', item: { type: 'agent_message', text: answer } },
+  ...(process.env.FIXTURE_FAIL ? [{ type: 'turn.failed', error: { message: 'synthetic failure' } }] : [{ type: 'turn.completed' }]),
 ]) console.log(JSON.stringify(event));
 `);
   chmodSync(binary, 0o755);
-  const run = (key, args = [], input = '', extra = {}) => spawnSync(process.execPath, [entry[key], ...args], {
-    cwd: repo, input, encoding: 'utf8', timeout: 10_000,
-    env: { ...process.env, PATH: bin + delimiter + process.env.PATH, FIXTURE_CALL: call, ...extra },
+
+  const run = (role, args = [], input = '', extra = {}, cwd = repo) => spawnSync(process.execPath, [entry[role], ...args], {
+    cwd,
+    input,
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: {
+      ...process.env,
+      PATH: bin + delimiter + process.env.PATH,
+      FIXTURE_CALL: call,
+      CODEX_AGY_STATE_FILE: state,
+      ...extra,
+    },
   });
-  return { dir, repo, git, call, run, read: () => JSON.parse(readFileSync(call, 'utf8')) };
+
+  return { dir, repo, bin, git, commit, call, state, run, read: () => JSON.parse(readFileSync(call, 'utf8')) };
 }
 
-test('task sends a multiline prompt literally on stdin and returns only final text', (t) => {
+test('audit uses gpt-6.2-astra, read-only, output-schema, and filters over-engineering / over-sanitization', (t) => {
   const f = fixture(t);
-  const task = '第一行\n$(not-a-command) `backticks` --workspace-write\n';
-  const r = f.run('task', [], task);
+  const auditJson = JSON.stringify({
+    summary: 'Found one real race condition and three noisy items.',
+    findings: [
+      {
+        title: 'Concurrent write loses session update',
+        location: 'scripts/bridge.mjs:92',
+        severity: 'high',
+        category: 'concurrency',
+        concrete_trigger: 'Two parallel dev runs write sessions.json at the same time.',
+        minimal_fix: 'Write to a temp file and rename atomically.',
+        confidence: 'high',
+      },
+      {
+        title: 'Introduce abstract provider factory',
+        location: 'scripts/bridge.mjs:1',
+        severity: 'medium',
+        category: 'over_engineering',
+        concrete_trigger: 'Future hypothetical backend might differ.',
+        minimal_fix: 'Create a Strategy pattern hierarchy.',
+        confidence: 'medium',
+      },
+      {
+        title: 'Hide local stderr path from developer',
+        location: 'scripts/bridge.mjs:50',
+        severity: 'medium',
+        category: 'over_sanitization',
+        concrete_trigger: 'Developer sees local file path in error.',
+        minimal_fix: 'Strip all paths.',
+        confidence: 'high',
+      },
+      {
+        title: 'Empty trigger item should be dropped',
+        location: 'scripts/bridge.mjs:10',
+        severity: 'medium',
+        category: 'bug',
+        concrete_trigger: '   ',
+        minimal_fix: 'Do something.',
+        confidence: 'medium',
+      },
+    ],
+  });
+
+  const r = f.run('audit', ['--uncommitted'], '', { FIXTURE_ANSWER: auditJson });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, 'Final answer\n');
-  assert.equal(f.read().prompt, task);
-  assert.deepEqual(f.read().args, [
-    '--ask-for-approval', 'never', 'exec', '--sandbox', 'read-only',
-    '--disable', 'hooks', '--ignore-user-config', '--ephemeral', '--json', '-',
-  ]);
+  assert.match(r.stdout, /Concurrent write loses session update/);
+  assert.doesNotMatch(r.stdout, /abstract provider factory/);
+  assert.doesNotMatch(r.stdout, /Hide local stderr path/);
+  assert.doesNotMatch(r.stdout, /Empty trigger item/);
+  assert.match(r.stdout, /Filtered out 3/);
+
+  const call = f.read();
+  assert.ok(call.args.includes('gpt-6.2-astra'));
+  assert.ok(call.args.includes('read-only'));
+  assert.ok(call.args.includes('--ignore-user-config'));
+  assert.ok(call.args.includes('--ephemeral'));
+  assert.ok(call.args.includes('--output-schema'));
+  assert.ok(!existsSync(f.state));
+
+  const rawRes = f.run('audit', ['--uncommitted', '--raw'], '', { FIXTURE_ANSWER: auditJson });
+  assert.equal(rawRes.status, 0, rawRes.stderr);
+  assert.match(rawRes.stdout, /abstract provider factory/);
+  assert.match(rawRes.stdout, /Hide local stderr path/);
 });
 
-test('review runs at git root and resolves an explicit base to a commit ID', (t) => {
+test('audit --base uses the merge-base of diverged branches and rejects invalid refs', (t) => {
   const f = fixture(t);
-  assert.equal(f.run('review', ['--base', 'main']).status, 0);
-  assert.deepEqual(f.read().args.slice(-3), ['review', '--base', f.git('rev-parse', 'HEAD')]);
-  assert.match(f.read().cwd, /[/\\]repo$/);
-  assert.equal(f.read().prompt, '');
+  const mergeBase = f.git('rev-parse', 'HEAD');
+  f.git('branch', 'feature');
+  f.commit('main change');
+  const mainTip = f.git('rev-parse', 'main');
+  f.git('switch', '-q', 'feature');
+  f.commit('feature change');
+  const r = f.run('audit', ['--base', 'main'], '', {
+    FIXTURE_ANSWER: JSON.stringify({ summary: 'Clean.', findings: [] }),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(f.read().prompt.includes(`git diff ${mergeBase}`));
+  assert.ok(!f.read().prompt.includes(mainTip));
+  assert.match(r.stdout, /No high-signal defects found/);
+
+  const bad = f.run('audit', ['--base', 'nonexistent-ref']);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /Base must resolve to an existing Git commit/);
 });
 
-test('review default selects uncommitted changes', (t) => {
+test('audit --base rejects an unrelated history before launching Codex', (t) => {
   const f = fixture(t);
-  assert.equal(f.run('review').status, 0);
-  assert.deepEqual(f.read().args.slice(-2), ['review', '--uncommitted']);
-});
+  f.git('switch', '--orphan', 'unrelated');
+  f.commit('unrelated root');
 
-test('rejects arbitrary flags, invalid refs and empty or oversized prompts before spawning', (t) => {
-  const f = fixture(t);
-  for (const [key, args, input] of [
-    ['review', ['--base', '--help'], ''], ['review', ['--base', 'missing'], ''],
-    ['task', ['--sandbox', 'workspace-write'], ''], ['task', [], '  '], ['task', [], '中'.repeat(8001)],
-  ]) assert.equal(f.run(key, args, input).status, 1);
-  assert.throws(() => readFileSync(f.call), { code: 'ENOENT' });
-});
-
-test('a failed JSON turn never returns a partial result as success', (t) => {
-  const f = fixture(t);
-  const r = f.run('task', ['--msg', 'synthetic task'], '', { FIXTURE_FAIL: '1' });
+  const r = f.run('audit', ['--base', 'main']);
   assert.equal(r.status, 1);
-  assert.equal(r.stdout, '');
-  assert.match(r.stderr, /did not complete/);
+  assert.match(r.stderr, /No common merge-base between HEAD and main\./);
+  assert.ok(!existsSync(f.call));
 });
 
-test('refuses to run outside a Git working tree', (t) => {
+test('dev uses gpt-6.2-sol, workspace-write, persists session, and supports --resume', (t) => {
   const f = fixture(t);
-  const r = spawnSync(process.execPath, [entry.review], { cwd: f.dir, encoding: 'utf8' });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /inside the intended Git working tree/);
+  const first = f.run('dev', ['--msg', 'Implement feature X'], '', { FIXTURE_THREAD_ID: 'thr_dev_1' });
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /Final answer/);
+  assert.match(first.stdout, /`thr_dev_1` \(use `--resume` to continue\)/);
+
+  const call1 = f.read();
+  assert.ok(call1.args.includes('gpt-6.2-sol'));
+  assert.ok(call1.args.includes('workspace-write'));
+  assert.ok(call1.args.includes('--ignore-user-config'));
+  assert.ok(!call1.args.includes('--ephemeral'));
+  assert.equal(call1.prompt, 'Implement feature X');
+
+  const second = f.run('dev', ['--resume', '--msg', 'Fix failing test']);
+  assert.equal(second.status, 0, second.stderr);
+  const call2 = f.read();
+  assert.ok(call2.args.includes('resume'));
+  assert.ok(call2.args.includes('thr_dev_1'));
+  assert.equal(call2.prompt, 'Fix failing test');
 });
 
-test('sandbox initialization failure reports a safe diagnostic, not raw stderr', (t) => {
+test('dev --worktree uses user config and omits the primary checkout status', (t) => {
   const f = fixture(t);
-  const r = f.run('task', ['--msg', 'synthetic task'], '', { FIXTURE_SANDBOX: '1' });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /could not start in this host sandbox/);
-  assert.doesNotMatch(r.stderr, /PRIVATE_DETAIL/);
+  writeFileSync(join(f.repo, 'primary.txt'), 'Primary checkout change');
+  const r = f.run('dev', ['--worktree', '--msg', 'Isolated task']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(f.read().args.includes('--worktree'));
+  assert.ok(!f.read().args.includes('--ignore-user-config'));
+  assert.doesNotMatch(r.stdout, /Workspace changes:|primary\.txt/);
+});
+
+test('dev supports --with-user-config without --worktree', (t) => {
+  const f = fixture(t);
+  const r = f.run('dev', ['--with-user-config', '--msg', 'Use local config']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!f.read().args.includes('--ignore-user-config'));
+});
+
+test('dev rejects --worktree with --resume or --session before launching Codex', (t) => {
+  const f = fixture(t);
+  for (const flags of [['--resume'], ['--session', 'thr_explicit']]) {
+    const r = f.run('dev', ['--worktree', ...flags, '--msg', 'Isolated task']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--worktree cannot be combined with --resume or --session\./);
+    assert.ok(!existsSync(f.call));
+  }
+});
+
+test('a failed dev or ops turn can be resumed using its new session', (t) => {
+  const f = fixture(t);
+  for (const role of ['dev', 'ops']) {
+    const threadId = `thr_${role}_failed`;
+    const failed = f.run(role, ['--msg', 'First turn'], '', { FIXTURE_FAIL: '1', FIXTURE_THREAD_ID: threadId });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /Codex failed: synthetic failure/);
+
+    const resumed = f.run(role, ['--resume', '--msg', 'Try again']);
+    assert.equal(resumed.status, 0, resumed.stderr);
+    assert.ok(f.read().args.includes(threadId));
+  }
+});
+
+test('dev footer gives the explicit session flag when persistence fails', (t) => {
+  const f = fixture(t);
+  const r = f.run('dev', ['--msg', 'Complete without a session cache'], '', { CODEX_AGY_STATE_FILE: f.repo });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /use `--session thr_12345` to continue/);
+  assert.doesNotMatch(r.stdout, /--resume/);
+});
+
+test('dev footer preserves the leading space on the first unstaged status line', (t) => {
+  const f = fixture(t);
+  const file = join(f.repo, 'tracked.txt');
+  writeFileSync(file, 'original\n');
+  f.git('add', 'tracked.txt');
+  f.commit('track file');
+  writeFileSync(file, 'modified\n');
+
+  const r = f.run('dev', ['--msg', 'Show workspace changes']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Workspace changes:\n```\n M tracked\.txt\n```/);
+});
+
+test('dev still prints the answer and session when the optional status command throws', (t) => {
+  const f = fixture(t);
+  const binary = join(f.bin, 'git');
+  writeFileSync(binary, `#!/usr/bin/env node
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'status') {
+  process.stdout.write('x'.repeat(256 * 1024));
+} else {
+  process.exitCode = spawnSync(process.env.FIXTURE_GIT_BIN, args, { stdio: 'inherit' }).status ?? 1;
+}
+`);
+  chmodSync(binary, 0o755);
+
+  const r = f.run('dev', ['--msg', 'Complete despite the status error'], '', { FIXTURE_GIT_BIN: gitBin });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Final answer/);
+  assert.match(r.stdout, /use `--resume` to continue/);
+  assert.doesNotMatch(r.stdout, /Workspace changes:/);
+});
+
+test('ops uses gpt-6.1-terra, keeps user config/hooks, works outside git repo, and resumes', (t) => {
+  const f = fixture(t);
+  const r1 = f.run('ops', ['--msg', 'Open Chrome and check layout'], '', { FIXTURE_THREAD_ID: 'thr_ops_1' }, f.dir);
+  assert.equal(r1.status, 0, r1.stderr);
+  const call1 = f.read();
+  assert.ok(call1.args.includes('gpt-6.1-terra'));
+  assert.ok(call1.args.includes('danger-full-access'));
+  assert.ok(call1.args.includes('--skip-git-repo-check'));
+  assert.ok(!call1.args.includes('--ignore-user-config'));
+  assert.ok(!call1.args.includes('--disable'));
+
+  const r2 = f.run('ops', ['--resume', '--msg', 'Click submit'], '', {}, f.dir);
+  assert.equal(r2.status, 0, r2.stderr);
+  const call2 = f.read();
+  assert.ok(call2.args.includes('resume'));
+  assert.ok(call2.args.includes('thr_ops_1'));
+});
+
+test('startup sandbox failures report host sandbox diagnostic, while post-start failures do not', (t) => {
+  const f = fixture(t);
+  for (const mode of ['oserror', 'appserver']) {
+    const r = f.run('dev', ['--msg', 'synthetic'], '', { FIXTURE_SANDBOX: mode });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /could not start in this host sandbox/);
+    assert.doesNotMatch(r.stderr, /PRIVATE_DETAIL/);
+  }
+
+  const late = f.run('dev', ['--msg', 'synthetic'], '', { FIXTURE_LATE_OSERROR: '1' });
+  assert.equal(late.status, 1);
+  assert.doesNotMatch(late.stderr, /could not start in this host sandbox/);
+  assert.match(late.stderr, /did not complete/);
+});
+
+test('resolveExecutable resolves relative and empty PATH entries against cwd and skips dirs', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'codex-resolve-test-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const badDir = join(dir, 'bad');
+  const dirNamedTool = join(badDir, 'mytool');
+  const relDir = join(dir, 'relbin');
+  const toolFile = join(relDir, 'mytool');
+  mkdirSync(dirNamedTool, { recursive: true });
+  mkdirSync(relDir, { recursive: true });
+  writeFileSync(toolFile, '#!/bin/sh\necho ok\n');
+  chmodSync(toolFile, 0o755);
+
+  const resolvedRel = resolveExecutable('mytool', dir, [join(dir, 'missing'), badDir, 'relbin'].join(delimiter));
+  assert.equal(resolvedRel, toolFile);
+
+  const cwdTool = join(dir, 'cwdtool');
+  writeFileSync(cwdTool, '#!/bin/sh\necho ok\n');
+  chmodSync(cwdTool, 0o755);
+  const resolvedEmpty = resolveExecutable('cwdtool', dir, `${delimiter}${badDir}`);
+  assert.equal(resolvedEmpty, cwdTool);
 });

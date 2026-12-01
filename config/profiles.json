@@ -1,0 +1,32 @@
+{
+  "audit": {
+    "model": "gpt-6.2-astra",
+    "reasoningEffort": "high",
+    "sandbox": "read-only",
+    "approvalPolicy": "never",
+    "ignoreUserConfig": true,
+    "disableHooks": true,
+    "ephemeral": true,
+    "timeoutMs": 240000
+  },
+  "dev": {
+    "model": "gpt-6.2-sol",
+    "reasoningEffort": "high",
+    "sandbox": "workspace-write",
+    "approvalPolicy": "never",
+    "ignoreUserConfig": true,
+    "disableHooks": true,
+    "ephemeral": false,
+    "timeoutMs": 600000
+  },
+  "ops": {
+    "model": "gpt-6.1-terra",
+    "reasoningEffort": "medium",
+    "sandbox": "danger-full-access",
+    "approvalPolicy": "never",
+    "ignoreUserConfig": false,
+    "disableHooks": false,
+    "ephemeral": false,
+    "timeoutMs": 600000
+  }
+}

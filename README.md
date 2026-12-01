@@ -1,41 +1,46 @@
 # codex-plugin-agy
 
-给 Antigravity CLI 的本地 Codex 桥接插件。AGY 负责对话，Codex 负责审查或只读分析。参考 [OpenAI codex-plugin-cc](https://github.com/openai/codex-plugin-cc) 的使用场景；首版不依赖其 broker 或源码。
+Antigravity (AGY) 编排、本地 Codex CLI 分角色执行的插件。支持 AGY 自主调度，也支持显式斜杠命令触发。
+
+## 三个角色
+
+| 入口 | 默认模型 | 职责 | 沙箱 / 配置 | 会话模式 |
+| :--- | :--- | :--- | :--- | :--- |
+| `/codex-audit` | `gpt-6.2-astra` | 只读代码/设计审计，内置反过度设计与反过度脱敏双层过滤 | `read-only` + `--ignore-user-config` + `--output-schema` | 一次性（`ephemeral`） |
+| `/codex-dev` | `gpt-6.2-sol` | 主力日常编码、修 bug、补测试 | 直接写工作区（`workspace-write`，可选 `--worktree`） | 可续跑（`--resume`） |
+| `/codex-ops` | `gpt-6.1-terra` | 桌面 App / 浏览器自动化与 Computer Use | 继承 `~/.codex/config.toml`（完整 CUA/MCP）+ 不限 Git 目录 | 可续跑（`--resume`） |
+
+模型与超时配置见 [config/profiles.json](./config/profiles.json)，也可通过环境变量 `CODEX_AUDIT_MODEL`、`CODEX_DEV_MODEL`、`CODEX_OPS_MODEL`、`CODEX_TIMEOUT_MS` 或 `--model` / `--effort` 参数覆盖。
 
 ## 安装与使用
 
-依赖 Git、Node.js 20+、可从 AGY 的终端 PATH 找到的 Codex CLI，以及已登录的 Codex 账户。本仓库不会登录、导出或复制凭据。
+依赖 Git、Node.js 20+、本机已登录的 Codex CLI。
 
 ```sh
 agy plugin validate --strict ~/code/ai/codex-plugin-agy
 agy plugin install ~/code/ai/codex-plugin-agy
 ```
 
-在想审查的 Git 仓库重新打开 `agy`：
+> 若从旧版 `jay-codex-bridge` 升级，请先执行 `agy plugin uninstall jay-codex-bridge`。
 
-- `/codex-review`：审查暂存、未暂存和未跟踪的修改。
-- `/codex-review --base main`：对比指定本地 Git 引用，不联网拉分支。
-- `/codex-task 解释这段实现的边界条件，列出建议补的测试`：只读委派，返回 Codex 的最终文本。
-
-插件 ID 为 `codex-plugin-agy`。安装其他同名插件会发生冲突，请只保留这一份。
-
-也可以在目标仓库直接运行：
+### 命令行直接测试
 
 ```sh
-node ~/code/ai/codex-plugin-agy/skills/codex-review/scripts/review.mjs --uncommitted
-printf '%s\n' '列出这个仓库的测试入口，不改文件。' |
-  node ~/code/ai/codex-plugin-agy/skills/codex-task/scripts/task.mjs
+# 1. Astra 审计当前未提交改动（自动过滤过度设计/过度脱敏；加 --raw 看原文）
+node ~/code/ai/codex-plugin-agy/skills/codex-audit/scripts/audit.mjs --uncommitted
+node ~/code/ai/codex-plugin-agy/skills/codex-audit/scripts/audit.mjs --base main
+
+# 2. Sol 日常编码（直接写工作区，支持 --resume 续跑或 --worktree 隔离）
+node ~/code/ai/codex-plugin-agy/skills/codex-dev/scripts/dev.mjs --msg "补齐边界条件测试并运行 npm test"
+node ~/code/ai/codex-plugin-agy/skills/codex-dev/scripts/dev.mjs --resume --msg "把刚才失败的那个用例修好"
+
+# 3. Terra Computer Use 操作（继承用户完整 CUA / Browser MCP 配置）
+node ~/code/ai/codex-plugin-agy/skills/codex-ops/scripts/ops.mjs --msg "打开本地页面检查布局是否错位"
 ```
 
-## 边界
-
-只有两个显式入口；不注册 MCP、hooks 或后台任务。桥接按参数数组启动 Codex，不通过 shell 展开任务文本。Codex 采用 read-only 沙箱、禁止提权审批、关闭 hooks、ephemeral 会话、不加载用户级 Codex 配置（仍使用本机认证）。只读不等于「只允许读本仓库」：只对你信任、且允许交给 OpenAI 处理的仓库运行。Codex 会读取完成任务所需的代码并用模型处理；这不是离线工具，也不是 AGY 底层模型替换。
-
-## 开发
+## 开发与验证
 
 ```sh
 npm test
 agy plugin validate --strict .
 ```
-
-第二阶段按需增加持久任务、进度、取消和续跑，再考虑复用 OpenAI App Server。此版本不装它、不启动 broker。
