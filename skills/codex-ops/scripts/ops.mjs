@@ -1,2 +1,2 @@
-import { main } from '../../../scripts/bridge.mjs';
+import { main } from './bridge.mjs';
 await main('ops');

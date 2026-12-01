@@ -25,20 +25,34 @@ This plugin never logs in, exports, or copies credentials; it reuses your local 
 
 ## Installation
 
-### Quick Install via `npx` (Recommended)
+### Option 1: Install Skills via `npx skills` (Recommended for Any Agent)
+
+```sh
+npx skills add awesomejue/codex-plugin-agy
+```
+
+Or install globally without prompts:
+
+```sh
+npx skills add awesomejue/codex-plugin-agy -g -y
+```
+
+Each skill (`codex-audit`, `codex-dev`, `codex-ops`) is fully self-contained and works standalone when installed via `npx skills`.
+
+### Option 2: Full Antigravity Plugin via `npx` (Includes `rules/AGENTS.md`)
 
 ```sh
 npx codex-plugin-agy
 ```
 
-This validates and installs (or upgrades) the plugin into Antigravity automatically. You can also run:
+This validates and installs (or upgrades) the full Antigravity plugin (3 skills + autonomous delegation rule [rules/AGENTS.md](./rules/AGENTS.md)). You can also run:
 
 ```sh
 npx codex-plugin-agy install --reinstall
 npx codex-plugin-agy uninstall
 ```
 
-### Install from Source
+### Option 3: Install from Source
 
 ```sh
 git clone https://github.com/awesomejue/codex-plugin-agy.git

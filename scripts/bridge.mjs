@@ -1,13 +1,18 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { accessSync, constants, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const profilesPath = join(pluginRoot, 'config', 'profiles.json');
-const auditSchemaPath = join(pluginRoot, 'config', 'audit.schema.json');
+const scriptDir = dirname(fileURLToPath(import.meta.url));
+function resolveAsset(filename) {
+  const sibling = join(scriptDir, filename);
+  if (existsSync(sibling)) return sibling;
+  return join(resolve(scriptDir, '..'), 'config', filename);
+}
+const profilesPath = resolveAsset('profiles.json');
+const auditSchemaPath = resolveAsset('audit.schema.json');
 
 const maxPromptBytes = 48_000;
 const maxEventsBytes = 32 * 1024 ** 2;

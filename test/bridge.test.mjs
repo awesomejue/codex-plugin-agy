@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -459,4 +459,42 @@ fs.appendFileSync(process.env.FIXTURE_AGY_LOG, JSON.stringify(process.argv.slice
   const direct = runCli(['dev', '--msg', 'Run via npx cli']);
   assert.equal(direct.status, 0, direct.stderr);
   assert.equal(f.read().prompt, 'Run via npx cli');
+});
+
+test('bundled skill directories are in sync and run standalone when copied (npx skills add)', (t) => {
+  const f = fixture(t);
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const rootBridge = readFileSync(join(root, 'scripts', 'bridge.mjs'), 'utf8');
+  const rootProfiles = readFileSync(join(root, 'config', 'profiles.json'), 'utf8');
+  const rootSchema = readFileSync(join(root, 'config', 'audit.schema.json'), 'utf8');
+
+  for (const skill of ['codex-audit', 'codex-dev', 'codex-ops']) {
+    const dir = join(root, 'skills', skill, 'scripts');
+    assert.equal(readFileSync(join(dir, 'bridge.mjs'), 'utf8'), rootBridge, `${skill}/scripts/bridge.mjs out of sync`);
+    assert.equal(readFileSync(join(dir, 'profiles.json'), 'utf8'), rootProfiles, `${skill}/scripts/profiles.json out of sync`);
+  }
+  assert.equal(
+    readFileSync(join(root, 'skills', 'codex-audit', 'scripts', 'audit.schema.json'), 'utf8'),
+    rootSchema,
+    'codex-audit/scripts/audit.schema.json out of sync',
+  );
+
+  // Simulate `npx skills add` copying ONLY the single skill directory to an isolated location.
+  const isolatedAudit = join(f.dir, 'isolated-codex-audit');
+  cpSync(join(root, 'skills', 'codex-audit'), isolatedAudit, { recursive: true });
+  const r = spawnSync(process.execPath, [join(isolatedAudit, 'scripts', 'audit.mjs'), '--uncommitted'], {
+    cwd: f.repo,
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: {
+      ...process.env,
+      PATH: join(f.dir, 'bin') + delimiter + process.env.PATH,
+      FIXTURE_CALL: f.call,
+      CODEX_AGY_STATE_FILE: f.state,
+      CODEX_MODELS_CACHE_FILE: join(f.dir, 'nonexistent-models-cache.json'),
+      FIXTURE_ANSWER: JSON.stringify({ summary: 'Standalone OK.', findings: [] }),
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Standalone OK/);
 });

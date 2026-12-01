@@ -1,0 +1,67 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "findings"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "Concise 1-3 sentence overall assessment focusing only on real defects."
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "location",
+          "severity",
+          "category",
+          "concrete_trigger",
+          "minimal_fix",
+          "confidence"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Short defect title."
+          },
+          "location": {
+            "type": "string",
+            "description": "File path and line range, or 'general'."
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low"]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "bug",
+              "correctness",
+              "concurrency",
+              "real_security",
+              "performance",
+              "over_engineering",
+              "speculative_hardening",
+              "over_sanitization",
+              "style"
+            ]
+          },
+          "concrete_trigger": {
+            "type": "string",
+            "description": "Exact reproducible input, sequence, or state that causes the failure."
+          },
+          "minimal_fix": {
+            "type": "string",
+            "description": "Smallest surgical change to fix the defect without refactoring."
+          },
+          "confidence": {
+            "type": "string",
+            "enum": ["high", "medium", "low"]
+          }
+        }
+      }
+    }
+  }
+}
