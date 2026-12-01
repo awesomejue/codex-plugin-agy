@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "codex-plugin-agy",
   "displayName": "Codex Plugin for Antigravity",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/awesomejue/codex-plugin-agy",
   "repository": "https://github.com/awesomejue/codex-plugin-agy",
