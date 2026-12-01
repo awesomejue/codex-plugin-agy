@@ -21,7 +21,7 @@ const NOISE_CATEGORIES = new Set([
 
 const usage = {
   audit: 'Usage: node audit.mjs [--uncommitted | --base <git-ref>] [--msg <focus>] [--raw] [--model <m>] [--effort <e>] (or stdin)',
-  dev: 'Usage: node dev.mjs [--msg <prompt>] [--resume | --session <id> | --worktree] [--with-user-config] [--model <m>] [--effort <e>] (or stdin)',
+  dev: 'Usage: node dev.mjs [--msg <prompt>] [--resume | --session <id> | --worktree] [--with-user-config] [--no-network] [--full-access] [--model <m>] [--effort <e>] (or stdin)',
   ops: 'Usage: node ops.mjs [--msg <prompt>] [--resume | --session <id>] [--model <m>] [--effort <e>] (or stdin)',
 };
 
@@ -211,6 +211,8 @@ function parseFlags(role, argv) {
     session: null,
     worktree: false,
     withUserConfig: false,
+    noNetwork: false,
+    fullAccess: false,
     model: null,
     effort: null,
   };
@@ -231,6 +233,8 @@ function parseFlags(role, argv) {
     else if ((role === 'dev' || role === 'ops') && arg === '--session') opts.session = next();
     else if (role === 'dev' && arg === '--worktree') opts.worktree = true;
     else if (role === 'dev' && arg === '--with-user-config') opts.withUserConfig = true;
+    else if (role === 'dev' && arg === '--no-network') opts.noNetwork = true;
+    else if (role === 'dev' && arg === '--full-access') opts.fullAccess = true;
     else throw new Error(usage[role]);
   }
   if (opts.uncommitted && opts.base) throw new Error(usage.audit);
@@ -324,9 +328,10 @@ export function formatAuditReport(rawText, { raw = false } = {}) {
 }
 
 function buildCodexArgs({ role, profile, opts, sessionId, skipGitCheck }) {
+  const sandbox = opts.fullAccess ? 'danger-full-access' : profile.sandbox;
   const args = [
     '--ask-for-approval', profile.approvalPolicy,
-    '--sandbox', profile.sandbox,
+    '--sandbox', sandbox,
     'exec',
   ];
 
@@ -338,6 +343,10 @@ function buildCodexArgs({ role, profile, opts, sessionId, skipGitCheck }) {
 
   const effort = opts.effort || profile.reasoningEffort;
   if (effort) args.push('-c', `model_reasoning_effort="${effort}"`);
+
+  if (sandbox === 'workspace-write' && profile.networkAccess && !opts.noNetwork) {
+    args.push('-c', 'sandbox_workspace_write.network_access=true');
+  }
 
   if (profile.disableHooks) args.push('--disable', 'hooks');
   if (profile.ignoreUserConfig && !opts.withUserConfig && !opts.worktree) args.push('--ignore-user-config');

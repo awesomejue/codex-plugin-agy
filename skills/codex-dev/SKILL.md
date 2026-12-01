@@ -29,6 +29,8 @@ Resolve the absolute path to `scripts/dev.mjs` relative to this skill's director
 - Optional flags:
   - `--worktree`: isolate edits in a managed Git worktree instead of writing directly to the current working tree.
   - `--with-user-config`: load `~/.codex/config.toml` if the task specifically needs user-configured Codex MCP servers.
+  - `--no-network`: disable outbound network access inside `workspace-write` (network access is enabled by default for package managers and APIs).
+  - `--full-access`: use `danger-full-access` only when the task strictly needs host tools, credential stores, or daemons outside the workspace (e.g. Docker, Xcode, local credential helpers).
   - `--session <id>`: resume a specific Codex thread ID.
 
 ## Handoff Best Practices
@@ -36,7 +38,9 @@ Resolve the absolute path to `scripts/dev.mjs` relative to this skill's director
 Keep the task packet compact and concrete:
 1. State the exact goal and acceptance/verification command.
 2. List known relevant files and explicit non-goals (avoid dumping unrelated chat history).
-3. After `codex-dev` finishes, review the reported workspace changes (`git status --short` / diff). For non-trivial changes, optionally follow up with `codex-audit`.
+3. Instruct `codex-dev` to fail fast and report immediately if blocked by sandbox, network, or auth errors instead of retrying in a loop.
+4. Never use `codex-dev` to scrape authenticated or virtual-scrolling web pages (e.g. online docs, Figma, web dashboards); use `codex-ops` to gather that content first.
+5. After `codex-dev` finishes, review the reported workspace changes (`git status --short` / diff). For non-trivial changes, optionally follow up with `codex-audit`.
 
 ## Sandbox & Permissions
 

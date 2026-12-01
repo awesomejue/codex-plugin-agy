@@ -15,6 +15,7 @@
     "fallbackModel": "gpt-6.2-sol",
     "reasoningEffort": "high",
     "sandbox": "workspace-write",
+    "networkAccess": true,
     "approvalPolicy": "never",
     "ignoreUserConfig": true,
     "disableHooks": true,

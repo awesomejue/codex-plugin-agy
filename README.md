@@ -7,7 +7,7 @@ A role-based local Codex CLI delegation plugin for Antigravity (AGY). Antigravit
 | Command | Model Family (Auto-Latest) | Purpose | Sandbox & Config | Session Mode |
 | :--- | :--- | :--- | :--- | :--- |
 | `/codex-audit` | `astra` | Read-only code and design auditing with structured output and automatic noise filtering | `read-only` + `--ignore-user-config` + `--output-schema` | Ephemeral |
-| `/codex-dev` | `sol` | Day-to-day coding, bug fixing, and test writing | Direct `workspace-write` (optional `--worktree` isolation) | Resumable (`--resume`) |
+| `/codex-dev` | `sol` | Day-to-day coding, bug fixing, and test writing | Direct `workspace-write` + network enabled (optional `--no-network`, `--worktree`, `--full-access`) | Resumable (`--resume`) |
 | `/codex-ops` | `terra` | Desktop app automation, browser verification, and computer use | Full `~/.codex/config.toml` (CUA/MCP enabled) + works outside Git repos | Resumable (`--resume`) |
 
 ### Astra Noise Filtering

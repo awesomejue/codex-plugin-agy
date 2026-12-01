@@ -395,3 +395,25 @@ test('audit dynamically resolves latest astra from CODEX_MODELS_CACHE_FILE', (t)
   assert.equal(r.status, 0, r.stderr);
   assert.ok(f.read().args.includes('gpt-7-astra'));
 });
+
+test('dev enables workspace-write network access by default, and supports --no-network and --full-access', (t) => {
+  const f = fixture(t);
+
+  const def = f.run('dev', ['--msg', 'Install deps and run tests']);
+  assert.equal(def.status, 0, def.stderr);
+  const defArgs = f.read().args;
+  assert.ok(defArgs.includes('workspace-write'));
+  assert.ok(defArgs.includes('sandbox_workspace_write.network_access=true'));
+
+  const offline = f.run('dev', ['--no-network', '--msg', 'Offline edit']);
+  assert.equal(offline.status, 0, offline.stderr);
+  const offArgs = f.read().args;
+  assert.ok(offArgs.includes('workspace-write'));
+  assert.ok(!offArgs.includes('sandbox_workspace_write.network_access=true'));
+
+  const full = f.run('dev', ['--full-access', '--msg', 'Use host tool']);
+  assert.equal(full.status, 0, full.stderr);
+  const fullArgs = f.read().args;
+  assert.ok(fullArgs.includes('danger-full-access'));
+  assert.ok(!fullArgs.includes('sandbox_workspace_write.network_access=true'));
+});
