@@ -13,16 +13,16 @@ agy plugin install ~/code/ai/codex-plugin-agy
 
 在想审查的 Git 仓库重新打开 `agy`：
 
-- `/codex-local-review`：审查暂存、未暂存和未跟踪的修改。
-- `/codex-local-review --base main`：对比指定本地 Git 引用，不联网拉分支。
+- `/codex-review`：审查暂存、未暂存和未跟踪的修改。
+- `/codex-review --base main`：对比指定本地 Git 引用，不联网拉分支。
 - `/codex-task 解释这段实现的边界条件，列出建议补的测试`：只读委派，返回 Codex 的最终文本。
 
-插件 ID 为 `jay-codex-bridge`，审查入口用 `/codex-local-review` 避免覆盖已有插件的 `/codex-review`。
+插件 ID 为 `codex-plugin-agy`。安装其他同名插件会发生冲突，请只保留这一份。
 
 也可以在目标仓库直接运行：
 
 ```sh
-node ~/code/ai/codex-plugin-agy/skills/codex-local-review/scripts/review.mjs --uncommitted
+node ~/code/ai/codex-plugin-agy/skills/codex-review/scripts/review.mjs --uncommitted
 printf '%s\n' '列出这个仓库的测试入口，不改文件。' |
   node ~/code/ai/codex-plugin-agy/skills/codex-task/scripts/task.mjs
 ```

@@ -1,5 +1,5 @@
 ---
-name: codex-local-review
+name: codex-review
 description: Explicitly ask the installed local Codex CLI to review the current Git working tree or compare the branch with a specified Git base; report findings without editing.
 disable-model-invocation: true
 ---

@@ -7,7 +7,7 @@ import { join, delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const entry = {
-  review: fileURLToPath(new URL('../skills/codex-local-review/scripts/review.mjs', import.meta.url)),
+  review: fileURLToPath(new URL('../skills/codex-review/scripts/review.mjs', import.meta.url)),
   task: fileURLToPath(new URL('../skills/codex-task/scripts/task.mjs', import.meta.url)),
 };
 
